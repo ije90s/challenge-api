@@ -6,6 +6,7 @@ import { User } from '../common/user.decorator';
 import { JwtAuthGuard } from '../auth/jwt/jwt.auth.guard';
 import { RequestUser } from '../common/types/request-user.type';
 import { ResponseChallengeDto } from './dto/response-challenge.dto';
+import { ResponseChallengeDetailDto } from './dto/response-challenge-detail.dto';
 import { ResponsePagingDto } from '../common/dto/response-paging.dto';
 import { RequestQueryDTO } from '../common/dto/request-query.dto';
 
@@ -36,7 +37,7 @@ export class ChallengeController {
     }
 
     @Get(":challengeId")
-    async findOne(@Param("challengeId", ParseIntPipe) challengeId: number): Promise<ResponseChallengeDto | null>{
-        return await this.challengeService.findOneById(challengeId);
+    async findOne(@Param("challengeId", ParseIntPipe) challengeId: number, @User() user: RequestUser): Promise<ResponseChallengeDetailDto | null>{
+        return await this.challengeService.findOneById(challengeId, user.id);
     }
 }

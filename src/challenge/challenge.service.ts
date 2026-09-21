@@ -6,6 +6,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Challenge } from './entity/challenge.entity';
 import { MoreThanOrEqual, Not, QueryFailedError, Repository } from 'typeorm';
 import { ResponseChallengeDto } from './dto/response-challenge.dto';
+import { ResponseChallengeDetailDto } from './dto/response-challenge-detail.dto';
+import { Participation } from '../participation/entity/participation.entity';
 import { ResponsePagingDto } from '../common/dto/response-paging.dto';
 
 const DUPLICATE_TITLE_MESSAGE = "중복된 제목입니다.";
@@ -22,7 +24,10 @@ interface MysqlDriverError {
 
 @Injectable()
 export class ChallengeService {
-    constructor(@InjectRepository(Challenge) private challengeRepository: Repository<Challenge>){}
+    constructor(
+        @InjectRepository(Challenge) private challengeRepository: Repository<Challenge>,
+        @InjectRepository(Participation) private participationRepository: Repository<Participation>,
+    ){}
 
     // 위 findByTitle 사전 체크와 실제 save 사이의 레이스로 동시 요청이 모두 통과했을 경우,
     // DB 유니크 인덱스(idx_unique_challenge_title)가 최종 방어선이 된다.
@@ -75,10 +80,21 @@ export class ChallengeService {
         });
     }
 
-    async findOneById(challengeId: number): Promise<ResponseChallengeDto | null>{
+    async findOneById(challengeId: number, userId: number): Promise<ResponseChallengeDetailDto | null>{
         const challenge = await this.findOne(challengeId);
+        if(!challenge){
+            return null;
+        }
 
-        return challenge ? ResponseChallengeDto.from(challenge) : null;
+        const participation = await this.participationRepository.findOne({
+            select: { id: true, status: true },
+            where: {
+                challenge: { id: challengeId },
+                user: { id: userId },
+            },
+        });
+
+        return ResponseChallengeDetailDto.fromWithStatus(challenge, participation?.status ?? null);
     }
 
     async create(userId: number, dto: CreateChallengeDto): Promise<ResponseChallengeDto>{

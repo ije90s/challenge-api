@@ -10,7 +10,7 @@ export class ResponseChallengeDto {
   readonly end_date: Date;
   readonly author_id: number | null;
 
-  private constructor(entity: Challenge) {
+  protected constructor(entity: Challenge) {
     this.id = entity.id;
     this.type = entity.type;
     this.mininum_count = entity.mininum_count;

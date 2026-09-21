@@ -4,6 +4,8 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Challenge } from './entity/challenge.entity';
 import { Not, QueryFailedError } from 'typeorm';
 import { ResponseChallengeDto } from './dto/response-challenge.dto';
+import { ResponseChallengeDetailDto } from './dto/response-challenge-detail.dto';
+import { Participation } from '../participation/entity/participation.entity';
 import { ResponsePagingDto } from '../common/dto/response-paging.dto';
 
 const makeDupEntryError = (sqlMessage: string): QueryFailedError => {
@@ -25,11 +27,16 @@ describe('ChallengeService', () => {
     softDelete: jest.fn(),
   }
 
+  const mockParticipationRepository = {
+    findOne: jest.fn(),
+  }
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ChallengeService,
         { provide: getRepositoryToken(Challenge), useValue: mockChallengeRepository,},
+        { provide: getRepositoryToken(Participation), useValue: mockParticipationRepository,},
       ],
     }).compile();
 
@@ -131,6 +138,41 @@ describe('ChallengeService', () => {
       result = await service.findOne(3);
       //expect(mockChallengeRepository.findOne).toHaveBeenCalled();
       expect(result).toBeNull();
+    });
+  });
+
+  describe('findOneById', () => {
+    it('참가한 경우 my_status에 참가 상태를 담는다', async () => {
+      mockChallengeRepository.findOne.mockResolvedValue(challenges[0]);
+      mockParticipationRepository.findOne.mockResolvedValue({ id: 5, status: 2 });
+
+      result = await service.findOneById(1, 7);
+
+      expect(mockParticipationRepository.findOne).toHaveBeenCalledWith({
+        select: { id: true, status: true },
+        where: { challenge: { id: 1 }, user: { id: 7 } },
+      });
+      expect(result).toBeInstanceOf(ResponseChallengeDetailDto);
+      expect(result.id).toBe(1);
+      expect(result.my_status).toBe(2);
+    });
+
+    it('참가하지 않은 경우 my_status는 null이다', async () => {
+      mockChallengeRepository.findOne.mockResolvedValue(challenges[0]);
+      mockParticipationRepository.findOne.mockResolvedValue(null);
+
+      result = await service.findOneById(1, 7);
+
+      expect(result.my_status).toBeNull();
+    });
+
+    it('챌린지가 없으면 참가 조회 없이 null을 반환한다', async () => {
+      mockChallengeRepository.findOne.mockResolvedValue(null);
+
+      result = await service.findOneById(3, 7);
+
+      expect(result).toBeNull();
+      expect(mockParticipationRepository.findOne).not.toHaveBeenCalled();
     });
   });
 

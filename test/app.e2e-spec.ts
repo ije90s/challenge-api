@@ -388,6 +388,55 @@ describe('AppController (e2e)', () => {
         })
       });
 
+      it("참가하지 않은 경우 my_status는 null", () => {
+        return request(app.getHttpServer())
+        .get(`/challenge/${challengeId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(200)
+        .expect(res => {
+          expect(res.body.data.my_status).toBeNull();
+        })
+      });
+
+      it("참가한 경우 my_status에 참가 상태가 담기고, 포기하면 2로 바뀐다", async () => {
+        await request(app.getHttpServer())
+        .post(`/participation/challenge/${challengeId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ challenge_id: challengeId })
+        .expect(201);
+
+        await request(app.getHttpServer())
+        .get(`/challenge/${challengeId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(200)
+        .expect(res => {
+          expect(res.body.data.my_status).toBe(0);
+        });
+
+        await request(app.getHttpServer())
+        .get(`/participation/challenge/${challengeId}/giveup`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(200);
+
+        return request(app.getHttpServer())
+        .get(`/challenge/${challengeId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(200)
+        .expect(res => {
+          expect(res.body.data.my_status).toBe(2);
+        });
+      });
+
+      it("존재하지 않는 챌린지는 my_status 없이 null 응답", () => {
+        return request(app.getHttpServer())
+        .get("/challenge/99999999")
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(200)
+        .expect(res => {
+          expect(res.body.data).toBeNull();
+        })
+      });
+
       it("Param이 숫자가 아닌 경우", () => {
         return request(app.getHttpServer())
         .get("/challenge/ff")
